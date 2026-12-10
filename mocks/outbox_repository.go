@@ -71,29 +71,29 @@ func (_c *OutboxRepository_AddEvent_Call) RunAndReturn(run func(context.Context,
 	return _c
 }
 
-// GetEventsForProcessing provides a mock function with given fields: ctx, limit
-func (_m *OutboxRepository) GetEventsForProcessing(ctx context.Context, limit int) ([]model.OutboxEvent, error) {
-	ret := _m.Called(ctx, limit)
+// ClaimEvents provides a mock function with given fields: ctx, limit, lease
+func (_m *OutboxRepository) ClaimEvents(ctx context.Context, limit int, lease time.Duration) ([]model.OutboxEvent, error) {
+	ret := _m.Called(ctx, limit, lease)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetEventsForProcessing")
+		panic("no return value specified for ClaimEvents")
 	}
 
 	var r0 []model.OutboxEvent
 	var r1 error
-	if rf, ok := ret.Get(0).(func(context.Context, int) ([]model.OutboxEvent, error)); ok {
-		return rf(ctx, limit)
+	if rf, ok := ret.Get(0).(func(context.Context, int, time.Duration) ([]model.OutboxEvent, error)); ok {
+		return rf(ctx, limit, lease)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context, int) []model.OutboxEvent); ok {
-		r0 = rf(ctx, limit)
+	if rf, ok := ret.Get(0).(func(context.Context, int, time.Duration) []model.OutboxEvent); ok {
+		r0 = rf(ctx, limit, lease)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]model.OutboxEvent)
 		}
 	}
 
-	if rf, ok := ret.Get(1).(func(context.Context, int) error); ok {
-		r1 = rf(ctx, limit)
+	if rf, ok := ret.Get(1).(func(context.Context, int, time.Duration) error); ok {
+		r1 = rf(ctx, limit, lease)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -101,93 +101,47 @@ func (_m *OutboxRepository) GetEventsForProcessing(ctx context.Context, limit in
 	return r0, r1
 }
 
-// OutboxRepository_GetEventsForProcessing_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetEventsForProcessing'
-type OutboxRepository_GetEventsForProcessing_Call struct {
+// OutboxRepository_ClaimEvents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimEvents'
+type OutboxRepository_ClaimEvents_Call struct {
 	*mock.Call
 }
 
-// GetEventsForProcessing is a helper method to define mock.On call
+// ClaimEvents is a helper method to define mock.On call
 //   - ctx context.Context
 //   - limit int
-func (_e *OutboxRepository_Expecter) GetEventsForProcessing(ctx interface{}, limit interface{}) *OutboxRepository_GetEventsForProcessing_Call {
-	return &OutboxRepository_GetEventsForProcessing_Call{Call: _e.mock.On("GetEventsForProcessing", ctx, limit)}
+//   - lease time.Duration
+func (_e *OutboxRepository_Expecter) ClaimEvents(ctx interface{}, limit interface{}, lease interface{}) *OutboxRepository_ClaimEvents_Call {
+	return &OutboxRepository_ClaimEvents_Call{Call: _e.mock.On("ClaimEvents", ctx, limit, lease)}
 }
 
-func (_c *OutboxRepository_GetEventsForProcessing_Call) Run(run func(ctx context.Context, limit int)) *OutboxRepository_GetEventsForProcessing_Call {
+func (_c *OutboxRepository_ClaimEvents_Call) Run(run func(ctx context.Context, limit int, lease time.Duration)) *OutboxRepository_ClaimEvents_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context), args[1].(int))
+		run(args[0].(context.Context), args[1].(int), args[2].(time.Duration))
 	})
 	return _c
 }
 
-func (_c *OutboxRepository_GetEventsForProcessing_Call) Return(_a0 []model.OutboxEvent, _a1 error) *OutboxRepository_GetEventsForProcessing_Call {
+func (_c *OutboxRepository_ClaimEvents_Call) Return(_a0 []model.OutboxEvent, _a1 error) *OutboxRepository_ClaimEvents_Call {
 	_c.Call.Return(_a0, _a1)
 	return _c
 }
 
-func (_c *OutboxRepository_GetEventsForProcessing_Call) RunAndReturn(run func(context.Context, int) ([]model.OutboxEvent, error)) *OutboxRepository_GetEventsForProcessing_Call {
+func (_c *OutboxRepository_ClaimEvents_Call) RunAndReturn(run func(context.Context, int, time.Duration) ([]model.OutboxEvent, error)) *OutboxRepository_ClaimEvents_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
-// MarkEventAsPending provides a mock function with given fields: ctx, eventID
-func (_m *OutboxRepository) MarkEventAsPending(ctx context.Context, eventID int64) error {
-	ret := _m.Called(ctx, eventID)
-
-	if len(ret) == 0 {
-		panic("no return value specified for MarkEventAsPending")
-	}
-
-	var r0 error
-	if rf, ok := ret.Get(0).(func(context.Context, int64) error); ok {
-		r0 = rf(ctx, eventID)
-	} else {
-		r0 = ret.Error(0)
-	}
-
-	return r0
-}
-
-// OutboxRepository_MarkEventAsPending_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'MarkEventAsPending'
-type OutboxRepository_MarkEventAsPending_Call struct {
-	*mock.Call
-}
-
-// MarkEventAsPending is a helper method to define mock.On call
-//   - ctx context.Context
-//   - eventID int64
-func (_e *OutboxRepository_Expecter) MarkEventAsPending(ctx interface{}, eventID interface{}) *OutboxRepository_MarkEventAsPending_Call {
-	return &OutboxRepository_MarkEventAsPending_Call{Call: _e.mock.On("MarkEventAsPending", ctx, eventID)}
-}
-
-func (_c *OutboxRepository_MarkEventAsPending_Call) Run(run func(ctx context.Context, eventID int64)) *OutboxRepository_MarkEventAsPending_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context), args[1].(int64))
-	})
-	return _c
-}
-
-func (_c *OutboxRepository_MarkEventAsPending_Call) Return(_a0 error) *OutboxRepository_MarkEventAsPending_Call {
-	_c.Call.Return(_a0)
-	return _c
-}
-
-func (_c *OutboxRepository_MarkEventAsPending_Call) RunAndReturn(run func(context.Context, int64) error) *OutboxRepository_MarkEventAsPending_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// UpdateEventStatus provides a mock function with given fields: ctx, eventID, status, sentAt
-func (_m *OutboxRepository) UpdateEventStatus(ctx context.Context, eventID int64, status model.OutboxStatus, sentAt *time.Time) error {
-	ret := _m.Called(ctx, eventID, status, sentAt)
+// UpdateEventStatus provides a mock function with given fields: ctx, eventID, attempt, status
+func (_m *OutboxRepository) UpdateEventStatus(ctx context.Context, eventID int64, attempt int64, status model.OutboxStatus) error {
+	ret := _m.Called(ctx, eventID, attempt, status)
 
 	if len(ret) == 0 {
 		panic("no return value specified for UpdateEventStatus")
 	}
 
 	var r0 error
-	if rf, ok := ret.Get(0).(func(context.Context, int64, model.OutboxStatus, *time.Time) error); ok {
-		r0 = rf(ctx, eventID, status, sentAt)
+	if rf, ok := ret.Get(0).(func(context.Context, int64, int64, model.OutboxStatus) error); ok {
+		r0 = rf(ctx, eventID, attempt, status)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -203,15 +157,15 @@ type OutboxRepository_UpdateEventStatus_Call struct {
 // UpdateEventStatus is a helper method to define mock.On call
 //   - ctx context.Context
 //   - eventID int64
+//   - attempt int64
 //   - status model.OutboxStatus
-//   - sentAt *time.Time
-func (_e *OutboxRepository_Expecter) UpdateEventStatus(ctx interface{}, eventID interface{}, status interface{}, sentAt interface{}) *OutboxRepository_UpdateEventStatus_Call {
-	return &OutboxRepository_UpdateEventStatus_Call{Call: _e.mock.On("UpdateEventStatus", ctx, eventID, status, sentAt)}
+func (_e *OutboxRepository_Expecter) UpdateEventStatus(ctx interface{}, eventID interface{}, attempt interface{}, status interface{}) *OutboxRepository_UpdateEventStatus_Call {
+	return &OutboxRepository_UpdateEventStatus_Call{Call: _e.mock.On("UpdateEventStatus", ctx, eventID, attempt, status)}
 }
 
-func (_c *OutboxRepository_UpdateEventStatus_Call) Run(run func(ctx context.Context, eventID int64, status model.OutboxStatus, sentAt *time.Time)) *OutboxRepository_UpdateEventStatus_Call {
+func (_c *OutboxRepository_UpdateEventStatus_Call) Run(run func(ctx context.Context, eventID int64, attempt int64, status model.OutboxStatus)) *OutboxRepository_UpdateEventStatus_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context), args[1].(int64), args[2].(model.OutboxStatus), args[3].(*time.Time))
+		run(args[0].(context.Context), args[1].(int64), args[2].(int64), args[3].(model.OutboxStatus))
 	})
 	return _c
 }
@@ -221,7 +175,7 @@ func (_c *OutboxRepository_UpdateEventStatus_Call) Return(_a0 error) *OutboxRepo
 	return _c
 }
 
-func (_c *OutboxRepository_UpdateEventStatus_Call) RunAndReturn(run func(context.Context, int64, model.OutboxStatus, *time.Time) error) *OutboxRepository_UpdateEventStatus_Call {
+func (_c *OutboxRepository_UpdateEventStatus_Call) RunAndReturn(run func(context.Context, int64, int64, model.OutboxStatus) error) *OutboxRepository_UpdateEventStatus_Call {
 	_c.Call.Return(run)
 	return _c
 }

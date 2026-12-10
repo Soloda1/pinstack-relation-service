@@ -67,6 +67,7 @@ func main() {
 		outboxRepo,
 		kafkaProducer,
 		cfg.Outbox,
+		time.Duration(cfg.Kafka.DeliveryTimeoutMs)*time.Millisecond,
 		log,
 		metricsProvider,
 	)

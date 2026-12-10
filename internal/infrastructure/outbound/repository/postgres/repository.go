@@ -2,6 +2,7 @@ package repository_postgres
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	model "pinstack-relation-service/internal/domain/models"
 	ports "pinstack-relation-service/internal/domain/ports/output"
@@ -51,6 +52,9 @@ func (r *Repository) Create(ctx context.Context, followerID, followeeID int64) (
 
 	var followerData model.Follower
 	err = r.db.QueryRow(ctx, query, args).Scan(&followerData.ID, &followerData.FollowerID, &followerData.FolloweeID, &followerData.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Follower{}, custom_errors.ErrAlreadyFollowing
+	}
 	if err != nil {
 		r.log.Error("Failed to create follow relation",
 			slog.Int64("follower_id", followerID),

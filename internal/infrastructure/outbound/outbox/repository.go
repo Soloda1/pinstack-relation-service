@@ -2,6 +2,7 @@ package outbox
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	model "pinstack-relation-service/internal/domain/models"
 	ports "pinstack-relation-service/internal/domain/ports/output"
@@ -47,24 +48,31 @@ func (r *Repository) AddEvent(ctx context.Context, outbox model.OutboxEvent) (er
 	return nil
 }
 
-func (r *Repository) GetEventsForProcessing(ctx context.Context, limit int) (events []model.OutboxEvent, err error) {
+func (r *Repository) ClaimEvents(ctx context.Context, limit int, lease time.Duration) (events []model.OutboxEvent, err error) {
 	start := time.Now()
 	defer func() {
-		r.metrics.IncrementOutboxOperations("get_events_for_processing", err == nil)
+		r.metrics.IncrementOutboxOperations("claim_events", err == nil)
 		r.metrics.IncrementDatabaseQueries("outbox_get_events", err == nil)
 		r.metrics.RecordDatabaseQueryDuration("outbox_get_events", time.Since(start))
 	}()
 
 	query := `
-		SELECT id, aggregate_id, event_type, payload, status, created_at, sent_at
-		FROM outbox
-		WHERE status = 'new'
-		ORDER BY created_at
-		LIMIT @limit
-	`
-	args := pgx.NamedArgs{
-		"limit": limit,
-	}
+        WITH candidates AS (
+            SELECT id FROM outbox
+            WHERE status IN ('new', 'pending', 'error') AND next_attempt_at <= NOW()
+            ORDER BY next_attempt_at, id
+            LIMIT @limit
+            FOR UPDATE SKIP LOCKED
+        )
+        UPDATE outbox AS event
+        SET status = 'pending', attempt = event.attempt + 1,
+            next_attempt_at = NOW() + @lease_ms * INTERVAL '1 millisecond'
+        FROM candidates
+        WHERE event.id = candidates.id
+        RETURNING event.id, event.aggregate_id, event.event_type, event.payload,
+                  event.status, event.created_at, event.sent_at, event.attempt
+    `
+	args := pgx.NamedArgs{"limit": limit, "lease_ms": lease.Milliseconds()}
 
 	rows, err := r.db.Query(ctx, query, args)
 	if err != nil {
@@ -84,6 +92,7 @@ func (r *Repository) GetEventsForProcessing(ctx context.Context, limit int) (eve
 			&event.Status,
 			&event.CreatedAt,
 			&event.SentAt,
+			&event.Attempt,
 		); err != nil {
 			r.log.Error("Failed to scan event row", slog.String("error", err.Error()))
 			return nil, err
@@ -99,7 +108,7 @@ func (r *Repository) GetEventsForProcessing(ctx context.Context, limit int) (eve
 	return eventsList, nil
 }
 
-func (r *Repository) UpdateEventStatus(ctx context.Context, eventID int64, status model.OutboxStatus, sentAt *time.Time) (err error) {
+func (r *Repository) UpdateEventStatus(ctx context.Context, eventID, attempt int64, status model.OutboxStatus) (err error) {
 	start := time.Now()
 	defer func() {
 		r.metrics.IncrementOutboxOperations("update_event_status", err == nil)
@@ -107,74 +116,25 @@ func (r *Repository) UpdateEventStatus(ctx context.Context, eventID int64, statu
 		r.metrics.RecordDatabaseQueryDuration("outbox_update_status", time.Since(start))
 	}()
 
-	var query string
-	var args pgx.NamedArgs
-
-	if sentAt != nil {
-		query = `
-			UPDATE outbox
-			SET status = @status, sent_at = @sent_at
-			WHERE id = @id
-		`
-		args = pgx.NamedArgs{
-			"status":  status,
-			"sent_at": *sentAt,
-			"id":      eventID,
-		}
-	} else {
-		query = `
-			UPDATE outbox
-			SET status = @status
-			WHERE id = @id
-		`
-		args = pgx.NamedArgs{
-			"status": status,
-			"id":     eventID,
-		}
-	}
-
-	_, err = r.db.Exec(ctx, query, args)
-	if err != nil {
-		r.log.Error("Failed to update event status",
-			slog.String("error", err.Error()),
-			slog.Int64("event_id", eventID),
-			slog.String("status", string(status)))
-		return err
-	}
-
-	r.log.Info("Event status updated",
-		slog.Int64("event_id", eventID),
-		slog.String("status", string(status)))
-	return nil
-}
-
-func (r *Repository) MarkEventAsPending(ctx context.Context, eventID int64) (err error) {
-	start := time.Now()
-	defer func() {
-		r.metrics.IncrementOutboxOperations("mark_event_pending", err == nil)
-		r.metrics.IncrementDatabaseQueries("outbox_mark_pending", err == nil)
-		r.metrics.RecordDatabaseQueryDuration("outbox_mark_pending", time.Since(start))
-	}()
-
+	// Only the worker that holds this attempt may change the result.
 	query := `
-		UPDATE outbox
-		SET status = @status
-		WHERE id = @id
-	`
-
-	args := pgx.NamedArgs{
-		"status": model.OutboxStatusPending,
-		"id":     eventID,
-	}
-
-	_, err = r.db.Exec(ctx, query, args)
+        UPDATE outbox
+        SET status = @status,
+            sent_at = CASE WHEN @status = 'sent' THEN NOW() END,
+            next_attempt_at = CASE WHEN @status = 'error' THEN NOW() + INTERVAL '5 seconds'
+                                   ELSE next_attempt_at END
+        WHERE id = @id AND status = 'pending' AND attempt = @attempt
+    `
+	result, err := r.db.Exec(ctx, query, pgx.NamedArgs{
+		"id":      eventID,
+		"attempt": attempt,
+		"status":  status,
+	})
 	if err != nil {
-		r.log.Error("Failed to mark event as pending",
-			slog.String("error", err.Error()),
-			slog.Int64("event_id", eventID))
 		return err
 	}
-
-	r.log.Debug("Event marked as pending", slog.Int64("event_id", eventID))
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("outbox event %d attempt %d is no longer active", eventID, attempt)
+	}
 	return nil
 }

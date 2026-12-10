@@ -17,6 +17,7 @@ const (
 
 type OutboxEvent struct {
 	ID          int64            `json:"id"`
+	Attempt     int64            `json:"-"`
 	AggregateID int64            `json:"aggregate_id"`
 	EventType   events.EventType `json:"event_type"`
 	Payload     json.RawMessage  `json:"payload"`

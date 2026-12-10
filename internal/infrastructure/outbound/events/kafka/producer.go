@@ -53,7 +53,7 @@ func NewProducer(kafkaConfig config.Kafka, logger ports.Logger, metrics ports.Me
 }
 
 func (p *Producer) SendMessage(ctx context.Context, event model.OutboxEvent) <-chan kafka_port.SendResult {
-	resultChan := make(chan kafka_port.SendResult)
+	resultChan := make(chan kafka_port.SendResult, 1)
 
 	go func() {
 		defer close(resultChan)
@@ -70,8 +70,8 @@ func (p *Producer) SendMessage(ctx context.Context, event model.OutboxEvent) <-c
 			return
 		}
 
-		deliveryChan := make(chan kafka.Event)
-		defer close(deliveryChan)
+		// A delivery report may arrive after the caller has cancelled.
+		deliveryChan := make(chan kafka.Event, 1)
 
 		message := &kafka.Message{
 			TopicPartition: kafka.TopicPartition{
